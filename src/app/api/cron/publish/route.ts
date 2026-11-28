@@ -3,7 +3,7 @@ import { getDb } from "@/lib/db";
 import { env } from "@/lib/env";
 import { errorResponse } from "@/lib/errors";
 import { getMeteredXClient } from "@/lib/x/metered";
-import { runDuePublishing } from "@/lib/publisher";
+import { runCron } from "@/lib/due-index";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -24,8 +24,9 @@ async function handle(req: Request) {
   if (!authorized(req)) return Response.json({ error: "unauthorized" }, { status: 401 });
   try {
     // Metered: each post is debited from the draft owner's credits (ref = draft id).
-    const results = await runDuePublishing(await getDb(), getMeteredXClient);
-    return Response.json({ processed: results.length, results });
+    // With a KV configured, runs where nothing is due never open the database (due-index.ts).
+    const run = await runCron(getDb, getMeteredXClient);
+    return Response.json({ processed: run.results.length, skipped: run.skipped, full: run.full, results: run.results });
   } catch (e) {
     console.error("cron publish failed", e);
     return errorResponse(e);
