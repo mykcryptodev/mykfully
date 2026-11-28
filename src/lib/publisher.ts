@@ -171,8 +171,15 @@ export async function markFailed(db: DB, draftId: string, error: unknown, opts: 
 
 export type PublishResult = { id: string; status: "published" | "scheduled" | "failed"; error?: string };
 
-export async function runDuePublishing(db: DB, getClient: GetClient, limit = 10): Promise<PublishResult[]> {
+export async function runDuePublishing(
+  db: DB,
+  getClient: GetClient,
+  limit = 10,
+  hooks: { onClaimed?: (rows: DraftRow[]) => Promise<void> } = {},
+): Promise<PublishResult[]> {
   const claimed = await claimDueDrafts(db, limit);
+  // Runs before any post goes out (due-index.ts parks each claimed draft at its reclaim time).
+  await hooks.onClaimed?.(claimed);
   const results: PublishResult[] = [];
   for (const draft of claimed) {
     try {

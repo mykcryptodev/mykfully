@@ -8,6 +8,7 @@ import { HttpError } from "./errors";
 import { countPost } from "./text";
 import { MAX_DRAFT_POSTS, MAX_DRAFT_POST_CODE_UNITS } from "./draft-limits";
 import { listOwnedMedia } from "./media";
+import { noteScheduled, noteUnscheduled } from "./due-index";
 import { mediaCombinationError, MAX_MEDIA_ALT_TEXT_LENGTH, MAX_MEDIA_ATTACHMENTS, type MediaAttachment } from "./media-types";
 
 export { HttpError, errorResponse } from "./errors";
@@ -245,6 +246,9 @@ export async function updateDraft(
     .where(and(eq(drafts.id, id), eq(drafts.userId, userId), inArray(drafts.status, statuses)))
     .returning();
   if (!row) throw new HttpError(409, "Draft changed status and can't be edited");
+  // Tell the cron's due index (due-index.ts) after the row is committed, so the index is never later than the DB.
+  if (set.status === "scheduled" && row.scheduledAt) await noteScheduled(row.id, row.scheduledAt);
+  else if (set.status === "draft") await noteUnscheduled(row.id);
   return row;
 }
 
@@ -253,7 +257,10 @@ export async function deleteDraft(db: DB, userId: string, id: string): Promise<v
     .delete(drafts)
     .where(and(eq(drafts.id, id), eq(drafts.userId, userId), sql`${drafts.status} <> 'publishing'`))
     .returning({ id: drafts.id });
-  if (deleted.length) return;
+  if (deleted.length) {
+    await noteUnscheduled(id);
+    return;
+  }
   const exists = await getDraft(db, userId, id);
   if (!exists) throw new HttpError(404, "Draft not found");
   throw new HttpError(409, "Draft is being published and can't be deleted");

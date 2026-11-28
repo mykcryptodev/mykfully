@@ -47,6 +47,16 @@ export const env = {
   get databaseUrl() {
     return process.env.DATABASE_URL ?? null; // unset => local PGlite in ./.data
   },
+  /**
+   * Optional Redis REST endpoint (Upstash, e.g. from the Vercel Marketplace) for the due index (`due-index.ts`).
+   * Lets the every-minute cron skip the database when nothing is due, so Neon can scale to zero. Unset => the cron
+   * checks the database every minute, as before.
+   */
+  get kvRest(): { url: string; token: string } | null {
+    const url = (process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || "").trim().replace(/\/$/, "");
+    const token = (process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || "").trim();
+    return url && token ? { url, token } : null;
+  },
   /** X user ids (numeric strings) with admin rights: unlimited credits + /admin. */
   get adminIds(): Set<string> {
     return new Set(

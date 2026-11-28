@@ -181,6 +181,7 @@ Run tests: `pnpm test`.
    - Leave `MOCK_X` unset. It is ignored on production deployments anyway.
 4. Deploy. Migrations run automatically before `next build` (`scripts/migrate.mjs`).
 5. `vercel.json` registers a cron job that runs every minute on `/api/cron/publish`. Every-minute cron needs the Pro plan. On Hobby, point an external pinger (such as cron-job.org or a GitHub Action) at that URL with the `Authorization: Bearer $CRON_SECRET` header.
+6. Optional but recommended on Neon's free plan: add **Upstash for Redis** (Vercel Marketplace, free plan) and connect it to the project. It sets `KV_REST_API_URL` and `KV_REST_API_TOKEN` (`UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` also work). The cron then asks Redis whether anything is due and leaves the database alone otherwise, so Neon can scale to zero. Without it, every cron run queries the database, which keeps a Neon compute awake around the clock (about 180 CU-hours a month, over the free plan's 100).
 
 ## Status / caveats
 

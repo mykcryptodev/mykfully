@@ -386,6 +386,10 @@ export async function POST(req: Request, { params }: Ctx) {
   - Every-minute cron requires the **Pro plan**. On Hobby, use an external pinger that sends `Authorization: Bearer $CRON_SECRET`.
   - The handler accepts GET or POST and processes up to 10 drafts per run (`maxDuration` 60).
   - If `CRON_SECRET` is unset, the endpoint always returns 401.
+  - **Due index (`src/lib/due-index.ts`):** with `KV_REST_API_URL`/`KV_REST_API_TOKEN` set (Upstash for Redis, free), the cron reads a Redis sorted set first and opens the database only when an entry is due or the hourly full check is due, so Neon can scale to zero. Without it, the cron checks the database every minute.
+    - The index may be **early, never late**. Any new code path that makes a draft due (sets `status = 'scheduled'` or moves `scheduled_at` earlier) must call `noteScheduled(id, at)` *after* its UPDATE commits, or that post waits up to an hour for the full check.
+    - Never remove index entries for drafts that might still become due; a leftover entry costs one database check, a missing one delays a post.
+    - Redis errors must fail open (check the database). Keys are prefixed `mykfully:`.
 - **X developer app** (console.x.com, under User authentication settings):
   - Permissions: **Read and write**.
   - Type: **Web App (confidential client)**.
