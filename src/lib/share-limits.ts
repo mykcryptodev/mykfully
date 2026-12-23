@@ -1,0 +1,2 @@
+export const MAX_COMMENT_LENGTH = 1000;
+export const MAX_COMMENT_NAME_LENGTH = 50;

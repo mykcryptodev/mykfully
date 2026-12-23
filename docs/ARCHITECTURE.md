@@ -11,6 +11,7 @@ Stack: Next.js 15 App Router (TS, Tailwind v4), Drizzle ORM, Postgres (Neon in p
 | Credits + metering | `src/lib/credits.ts`, `src/lib/errors.ts`, `src/lib/http.ts`, `src/lib/ratelimit.ts` (core); `src/lib/x/metered.ts`, `src/app/api/credits/**`, `src/app/api/admin/**` |
 | Credit purchases (optional, x402) | `src/lib/payments/*`, `src/app/api/credits/purchase/**`, `scripts/reconcile-purchases.ts`, `src/components/credits/{BuyCreditsModal.tsx,payWithWallet.ts}` |
 | Agents (MCP + API tokens) | `src/lib/api-tokens.ts`, `src/lib/mcp/*`, `src/lib/preview/*`, `src/app/api/mcp/**`, `src/app/api/agent/**`, `src/app/api/tokens/**`, `src/components/agents/*`, `skills/mykfully/SKILL.md` |
+| Draft sharing (public links + comments) | `src/lib/shares.ts`, `src/lib/share-limits.ts`, `src/app/share/**`, `src/app/api/share/**`, `src/app/api/drafts/[id]/{share,comments}/**`, `src/components/share/*`, `src/components/composer/{ShareModal.tsx,useDraftFeedback.ts}` |
 | Composer UI | `src/app/(app)/**`, `src/app/layout.tsx`, `src/app/page.tsx`, `src/app/globals.css`, `src/components/**`, `src/lib/text.ts` |
 
 ## Shared function contracts
@@ -41,7 +42,7 @@ Stack: Next.js 15 App Router (TS, Tailwind v4), Drizzle ORM, Postgres (Neon in p
   - `countPost(text): { weighted: number; valid: boolean; max: number }`: uses `twitter-text` `parseTweet`. `max` defaults to 280, or 25000 if the user's `verifiedType` is `blue` and long posts are on.
   - `extractMentions(text): string[]`
 
-## HTTP API (JSON; all require a session except auth, cron and the agent routes)
+## HTTP API (JSON; all require a session except auth, cron, the agent routes and `/api/share/**`)
 Errors are `{ error: string, code: string, ...extra }` (see `errorResponse`). Mutating routes return 403 on a cross-origin `Origin`/`Referer`, and 415 when a body route doesn't send `application/json`.
 - `GET  /api/auth/login`: redirects to X OAuth 2.0 PKCE. In mock mode, it logs in as a fake user directly.
 - `GET  /api/auth/callback`: exchanges the code, upserts `users` and `x_tokens`, sets the session, redirects to `/`.
@@ -88,6 +89,24 @@ Errors are `{ error: string, code: string, ...extra }` (see `errorResponse`). Mu
 - `PATCH /api/tokens/:id` `{ scopes: { schedule?, publish?, delete? } }` → `{ apiToken }`. Partial update; unknown keys → 400; 404 if it isn't the user's or is revoked. Session only.
 - `DELETE /api/tokens/:id` → `{ ok: true }`; 404 if it isn't the user's or is already revoked.
 - `GET  /api/cron/publish` (header `Authorization: Bearer $CRON_SECRET`; Vercel Cron sends this) publishes due drafts with each owner's metered client → `{ processed, skipped, full, results: { id, status, error? }[] }`, where `error` uses the `last_error` format. With a Redis KV configured (`src/lib/due-index.ts`), a run first reads a sorted set of draft ids scored by when they need the database; `skipped: true` means nothing was due and the database was never opened. `full: true` marks the at-least-hourly run that checks the database regardless and re-adds every pending draft to the index. The index may be early, never late: scheduling adds an entry after the row is committed (scored no earlier than now), a run sweeps only entries due before it started and parks each claimed draft at its 10-minute reclaim time before posting, and every Redis error falls back to checking the database.
+
+### Draft sharing
+Owner routes (session, scoped to the draft's owner; 404 otherwise):
+- `GET /api/drafts/:id/share` → `{ url: string | null, comments: { id, postId, authorName, body, createdAt }[] }`, oldest first.
+- `POST /api/drafts/:id/share` → `{ url }`. Idempotent while the link is on. Rate limit `share` (30/min).
+- `DELETE /api/drafts/:id/share`: turns the link off. Comments are kept; sharing again makes a new token.
+- `DELETE /api/drafts/:id/comments/:commentId`
+
+Public routes (no session; the token in the path is the only credential):
+- `POST /api/share/:token/comments` `{ postId, name: 1..50, body: 1..1000 }` → 201 `{ ok: true }`. Same-origin checked, 4 KB body limit. Rate limits `shareComment` (5/min per IP) and `shareCommentLink` (30/min per link). 404 if the link is off, 409 if the post was removed, 403 `comment_limit` at 200 comments per draft.
+- `GET /api/share/:token/media/:id` → the file, with `Range` support, only while it is attached to the shared draft. Rate limit `shareMedia` (180/min per IP).
+
+`/share/:token` renders the page. Tables: `draft_shares` (one row per shared draft; deleting it turns the link off) and `draft_comments`. Both cascade when the draft is deleted.
+- `getSharedDraft` builds the public payload field by field. Never spread a draft or user row into it: status, schedule, errors, tweet IDs, user IDs and file names stay private.
+- The link follows the draft in every status, so later edits are public until it is turned off.
+- Comments are visible only to the draft's owner. Names are typed by visitors and unverified.
+- The page is `noindex` with a generic Open Graph card, so unfurls don't show the draft.
+- Agents (MCP) can't share drafts or read comments.
 
 ### Agent API (API token, no session)
 Authenticated with `Authorization: Bearer myk_…` only; cookies are ignored, so there is no Origin/CSRF check. Unknown or revoked tokens → 401, and failures are rate limited per IP (`agentAuthFail`, 20/min).

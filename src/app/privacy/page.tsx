@@ -34,8 +34,13 @@ export default function PrivacyPage() {
           <li>Your drafts, scheduled posts and any media you attach to them.</li>
           <li>Your credit balance and a log of credit usage.</li>
           <li>If you buy credits with crypto, the paying wallet address and transaction hash.</li>
+          <li>Comments left on shared drafts, with the name the visitor typed. Only the draft&apos;s author can read them.</li>
           <li>IP addresses, briefly, for rate limiting.</li>
         </ul>
+        <p className="mt-3 text-muted">
+          Drafts are private unless you share one. Anyone with a share link can see that draft, its media and your X name, handle and
+          picture until you turn the link off.
+        </p>
         <p className="mt-3 text-muted">We don&apos;t sell your data, run ads or use third-party trackers.</p>
         <p className="mt-3 text-muted">
           If you pay with Coinbase Wallet, its sign-in window on keys.coinbase.com receives this page&apos;s address and the app name, and

@@ -18,6 +18,10 @@ export const LIMITS = {
   agentAuthFail: { max: 20, windowSec: 60 },
   preview: { max: 30, windowSec: 60 },
   tokens: { max: 20, windowSec: 60 },
+  share: { max: 30, windowSec: 60 },
+  shareMedia: { max: 180, windowSec: 60 }, // per IP
+  shareComment: { max: 5, windowSec: 60 }, // per IP
+  shareCommentLink: { max: 30, windowSec: 60 }, // per share link, across all visitors
 } as const;
 
 /**
