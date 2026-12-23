@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useEffect, useId, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { maxLengthFor, overflowIndex, STANDARD_MAX, tokenize } from "@/lib/text";
 import type { Me, ThreadPost } from "../lib/api";
 import { Avatar } from "../ui/Avatar";
@@ -19,6 +19,7 @@ const ACTIONS = [
 ];
 const DEVICES = ["Desktop", "Mobile"] as const;
 type Device = (typeof DEVICES)[number];
+type Author = Pick<Me, "name" | "username" | "profileImageUrl" | "verifiedType">;
 type PreviewProps = { posts: ThreadPost[]; me: Me | null; numbered: boolean };
 
 function Linkified({ text }: { text: string }) {
@@ -54,9 +55,16 @@ function Linkified({ text }: { text: string }) {
   });
 }
 
-const PreviewPost = memo(function PreviewPost({
-  post, me, last, number,
-}: { post: ThreadPost; me: Me | null; last: boolean; number?: string }) {
+export const PreviewPost = memo(function PreviewPost({
+  post, me, last, number, mediaSrc, footer,
+}: {
+  post: ThreadPost;
+  me: Author | null;
+  last: boolean;
+  number?: string;
+  mediaSrc?: (id: string) => string;
+  footer?: ReactNode;
+}) {
   const [expanded, setExpanded] = useState(false);
   const longPostsEnabled = maxLengthFor(me?.verifiedType) > STANDARD_MAX;
   const text = post.text.trim();
@@ -103,10 +111,11 @@ const PreviewPost = memo(function PreviewPost({
             {expanded ? "Show less" : "Show more"}
           </button>
         )}
-        <PostMedia media={post.media} />
+        <PostMedia media={post.media} src={mediaSrc} />
         <div aria-hidden className="mt-3 flex max-w-[425px] items-center justify-between text-muted">
           {ACTIONS.map(({ id, Icon }) => <Icon key={id} size={17} />)}
         </div>
+        {footer}
       </div>
     </article>
   );

@@ -31,6 +31,7 @@ import {
   IconEye,
   IconFocus,
   IconHash,
+  IconLink,
   IconMenu,
   IconPen,
   IconPlus,
@@ -43,6 +44,8 @@ import { PostEditor } from "./PostEditor";
 import type { AttachmentDrag } from "./PostMedia";
 import { PreviewPanel } from "./Preview";
 import { SchedulePopover } from "./SchedulePopover";
+import { ShareModal } from "./ShareModal";
+import { useDraftFeedback } from "./useDraftFeedback";
 
 type SaveState = "idle" | "dirty" | "saving" | "saved" | "error";
 type FocusReq = {
@@ -128,6 +131,8 @@ export function Composer({
   const [mobileWidth, setMobileWidth] = usePersistentFlag("myk:editor-mobile", false);
   const [commandOpen, setCommandOpen] = useState(false);
   const [scheduleOpen, setScheduleOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const { feedback, refresh: refreshFeedback } = useDraftFeedback(draft?.id ?? null);
   const [busy, setBusy] = useState<null | "schedule" | "publish" | "unschedule" | "delete" | "duplicate">(null);
   const [confirm, setConfirm] = useState<null | "publish" | "delete">(null);
   const [confirmError, setConfirmError] = useState<string | null>(null);
@@ -286,6 +291,7 @@ export function Composer({
       versionRef.current = 0;
       savedVersionRef.current = 0;
       setScheduleOpen(false);
+      setShareOpen(false);
       setCommandOpen(false);
       setConfirm(null);
       setMobilePreview(false);
@@ -686,6 +692,18 @@ export function Composer({
     }
   };
 
+  const openShare = async () => {
+    const token = loadToken.current;
+    const id = (await flush()) ?? (await ensureCreated());
+    if (token !== loadToken.current) return;
+    if (!id || versionRef.current !== savedVersionRef.current) {
+      toast("Couldn’t save the latest edits. Try again.", "error");
+      return;
+    }
+    setShareOpen(true);
+    refreshFeedback().catch(() => toast("Couldn’t load comments", "error"));
+  };
+
   const openPublishConfirmation = useCallback(() => {
     setConfirmError(null);
     setConfirm("publish");
@@ -716,7 +734,7 @@ export function Composer({
   }, [busy]);
 
   useEffect(() => {
-    if (!active || confirm || scheduleOpen || commandOpen) return;
+    if (!active || confirm || scheduleOpen || shareOpen || commandOpen) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.isComposing || event.altKey) return;
       if (event.key === "Escape") {
@@ -753,7 +771,7 @@ export function Composer({
     return () => window.removeEventListener("keydown", onKey);
   }, [
     active, blocked, busy, changeFocusMode, commandOpen, confirm, focusMode, loading, mobilePreview, mobileWidth,
-    onSidebarToggle, openPublishConfirmation, readOnly, scheduleOpen, setMobileWidth, setSidebarOpen, sidebarOpen, startNew,
+    onSidebarToggle, openPublishConfirmation, readOnly, scheduleOpen, setMobileWidth, setSidebarOpen, shareOpen, sidebarOpen, startNew,
   ]);
 
   // ---------- render ----------
@@ -768,6 +786,7 @@ export function Composer({
     { label: writingMode ? "Show X profile" : "Hide X profile for writing", run: () => setWritingMode(!writingMode) },
     { label: numbered ? "Hide post numbers" : "Show post numbers", run: () => setNumbered(!numbered) },
   ];
+  if (hasContent) commands.push({ label: "Share for feedback", keywords: "public link comments", run: openShare });
   if (hasContent && !busy) commands.push({ label: "Duplicate draft", keywords: "copy", run: duplicateDraft });
   if (!readOnly && !blocked && !busy) {
     commands.push(
@@ -837,6 +856,21 @@ export function Composer({
           >
             <IconEye size={17} /> <span className="hidden xl:inline">Preview</span>
           </button>
+          {hasContent && (
+            <button
+              onClick={openShare}
+              className="flex h-8 items-center gap-1.5 rounded-lg px-2 text-[13px] font-semibold text-muted transition-colors hover:bg-hover"
+              aria-label={feedback?.comments.length ? `Share, ${feedback.comments.length} comments` : "Share"}
+              aria-haspopup="dialog"
+              title="Share for feedback"
+            >
+              <IconLink size={16} className={feedback?.url ? "text-accent" : undefined} />
+              <span className="hidden xl:inline">Share</span>
+              {!!feedback?.comments.length && (
+                <span className="rounded-full bg-accent px-1.5 text-[11px] font-bold tabular-nums text-white">{feedback.comments.length}</span>
+              )}
+            </button>
+          )}
           {(draftIdRef.current || hasContent) && status !== "publishing" && (
             <button
               onClick={() => {
@@ -1063,6 +1097,17 @@ export function Composer({
       </div>
 
       {commandOpen && active && <CommandBar commands={commands} onClose={() => setCommandOpen(false)} />}
+      {shareOpen && active && draft && (
+        <ShareModal
+          draftId={draft.id}
+          feedback={feedback}
+          posts={posts}
+          tz={tz}
+          onChange={refreshFeedback}
+          onClose={() => setShareOpen(false)}
+          toast={toast}
+        />
+      )}
       <ConfirmDialog
         open={confirm === "publish"}
         title={status === "failed" ? "Retry publishing?" : "Publish thread now?"}

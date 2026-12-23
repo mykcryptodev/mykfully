@@ -26,7 +26,12 @@ type EditProps = {
 
 const TILE_ACTION = "rounded-full bg-black/70 p-1.5 text-white hover:bg-black/90 focus-visible:outline-2 focus-visible:outline-accent";
 
-export function PostMedia({ media, edit }: { media?: MediaAttachment[]; edit?: EditProps }) {
+export function PostMedia({ media, edit, src = mediaUrl }: {
+  media?: MediaAttachment[];
+  edit?: EditProps;
+  /** Where to load files from. Defaults to the owner-only media route. */
+  src?: (id: string) => string;
+}) {
   const [descriptionsOpen, setDescriptionsOpen] = useState(false);
   const descriptionId = useId();
   const toggleRef = useRef<HTMLButtonElement>(null);
@@ -81,13 +86,13 @@ export function PostMedia({ media, edit }: { media?: MediaAttachment[]; edit?: E
             } : undefined}
           >
             {item.contentType.startsWith("video/") ? (
-              <video controls playsInline preload="metadata" src={mediaUrl(item.id)}
+              <video controls playsInline preload="metadata" src={src(item.id)}
                 aria-label={item.altText || item.name} className="block max-h-[420px] w-full bg-black object-contain" />
             ) : (
               // Preview responses require the signed-in browser's session cookie.
               // eslint-disable-next-line @next/next/no-img-element
               <img
-                src={mediaUrl(item.id)}
+                src={src(item.id)}
                 alt={item.altText || (edit ? item.name : "")}
                 draggable={false}
                 className={media.length === 1

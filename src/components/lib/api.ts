@@ -1,6 +1,7 @@
 "use client";
 
 import type { XUser } from "@/lib/x/types";
+import type { DraftFeedback } from "@/lib/shares";
 import { MEDIA_CHUNK_SIZE, type MediaAttachment } from "@/lib/media-types";
 
 export type DraftStatus = "draft" | "scheduled" | "publishing" | "published" | "failed";
@@ -83,7 +84,7 @@ export type AdminUser = {
   lastSeen: string | null;
 };
 
-export type { XUser };
+export type { DraftFeedback, XUser };
 
 export class ApiError extends Error {
   constructor(
@@ -195,6 +196,14 @@ export const api = {
     apiFetch<{ draft: Draft }>(`/api/drafts/${id}`, { method: "PATCH", json: patch }),
   deleteDraft: (id: string) => apiFetch<{ ok: true }>(`/api/drafts/${id}`, { method: "DELETE" }),
   publish: (id: string) => apiFetch<{ draft: Draft }>(`/api/drafts/${id}/publish`, { method: "POST" }),
+  getFeedback: (id: string) => apiFetch<DraftFeedback>(`/api/drafts/${id}/share`),
+  createShare: (id: string) => apiFetch<{ url: string }>(`/api/drafts/${id}/share`, { method: "POST" }),
+  revokeShare: (id: string) => apiFetch<{ ok: true }>(`/api/drafts/${id}/share`, { method: "DELETE" }),
+  deleteComment: (id: string, commentId: string) =>
+    apiFetch<{ ok: true }>(`/api/drafts/${id}/comments/${commentId}`, { method: "DELETE" }),
+  /** Public: called by signed-out visitors on a share page. */
+  addShareComment: (token: string, comment: { postId: string; name: string; body: string }) =>
+    apiFetch<{ ok: true }>(`/api/share/${token}/comments`, { method: "POST", json: comment }),
   uploadMedia,
   searchMentions: (q: string, signal?: AbortSignal) =>
     apiFetch<{ users: XUser[]; source: string; creditsExhausted?: boolean }>(

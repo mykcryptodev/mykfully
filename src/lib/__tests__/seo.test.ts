@@ -12,10 +12,10 @@ afterEach(() => vi.unstubAllEnvs());
 
 describe("public discovery and auth boundaries", () => {
   it("serves crawler files and social images without auth middleware", () => {
-    for (const url of ["/robots.txt", "/sitemap.xml", "/og-mykfully.jpg", "/login", "/privacy"]) {
+    for (const url of ["/robots.txt", "/sitemap.xml", "/og-mykfully.jpg", "/login", "/privacy", "/share/some-token"]) {
       expect(unstable_doesMiddlewareMatch({ config, url })).toBe(false);
     }
-    for (const url of ["/", "/drafts/private-id", "/admin", "/sitemap.xml/private"]) {
+    for (const url of ["/", "/drafts/private-id", "/admin", "/shared", "/sitemap.xml/private"]) {
       expect(unstable_doesMiddlewareMatch({ config, url })).toBe(true);
     }
   });

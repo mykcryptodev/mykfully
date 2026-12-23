@@ -54,6 +54,31 @@ export const drafts = pgTable(
   (t) => [index("drafts_user_idx").on(t.userId), index("drafts_due_idx").on(t.status, t.scheduledAt)],
 );
 
+/** Public feedback link for a draft (at most one live link each). Deleting the row turns the link off. */
+export const draftShares = pgTable(
+  "draft_shares",
+  {
+    draftId: text("draft_id").primaryKey().references(() => drafts.id, { onDelete: "cascade" }),
+    token: text("token").notNull(), // random; anyone who has it can view the draft and comment
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [uniqueIndex("draft_shares_token_uq").on(t.token)],
+);
+
+/** Feedback left through a share link. Tied to the draft, so it outlives the link. Only the draft's owner reads it. */
+export const draftComments = pgTable(
+  "draft_comments",
+  {
+    id: text("id").primaryKey(), // uuid
+    draftId: text("draft_id").notNull().references(() => drafts.id, { onDelete: "cascade" }),
+    postId: text("post_id").notNull(), // ThreadPost.id; that post may since have been removed
+    authorName: text("author_name").notNull(), // typed by the visitor, unverified
+    body: text("body").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("draft_comments_draft_idx").on(t.draftId, t.createdAt)],
+);
+
 const bytea = customType<{ data: Uint8Array }>({ dataType: () => "bytea" });
 
 export const mediaAssets = pgTable(

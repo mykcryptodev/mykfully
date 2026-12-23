@@ -71,7 +71,7 @@ pnpm-workspace.yaml        minimumReleaseAge + postcss override
 | Module | Responsibility |
 |---|---|
 | `env.ts` | The central place for reading `process.env`, plus `intEnv`. A few files read it directly: `middleware.ts` (Edge), `db/index.ts` (`PGLITE_DIR`), `x/mock.ts` (`MOCK_X_FAIL_AFTER`) and `next.config.ts`. Getters are lazy, so a missing var throws on first use, not at import. `mockX` is forced off when `VERCEL_ENV=production`. `allowMockLogin` exists for `pnpm start` smoke tests. |
-| `db/schema.ts` | Drizzle tables: `users`, `x_tokens`, `drafts` (posts are `jsonb` `ThreadPost[]`), `mention_cache`, `credit_ledger`, `rate_limits`, `credit_purchases` (x402), `api_tokens` (agent tokens, hashed). |
+| `db/schema.ts` | Drizzle tables: `users`, `x_tokens`, `drafts` (posts are `jsonb` `ThreadPost[]`), `mention_cache`, `credit_ledger`, `rate_limits`, `credit_purchases` (x402), `api_tokens` (agent tokens, hashed), `draft_shares`, `draft_comments`. |
 | `db/index.ts` | `getDb()`: Neon when `DATABASE_URL` is set, otherwise PGlite in `PGLITE_DIR` (default `./.data/pglite`), migrated on startup. The promise is cached on `globalThis.__mykDb`, so a failed init stays failed until the process restarts. |
 | `session.ts` | `getSession` / `requireUserId` / `setSession` / `clearSession` / `revokeSessions`. Sessions are HS256 JWTs with a `ver` claim that must match `users.session_version`. The cookie is `__Host-myk_session` in prod and `myk_session` in dev. They last 14 days. |
 | `crypto.ts` | AES-256-GCM `encrypt(plaintext, aad)` / `decrypt`. Format `v2:` uses AAD = userId; `v1:` is legacy and read-only. |
@@ -91,6 +91,7 @@ pnpm-workspace.yaml        minimumReleaseAge + postcss override
 | `api-tokens.ts` | Agent API tokens: `createApiToken` (plaintext returned once), `listApiTokens`, `revokeApiToken`, `resolveApiToken` (hash lookup + `last_used_at` in one UPDATE) and **`requireAgentUserId(db, req)`** (Bearer only; failures rate limited per IP). |
 | `mcp/` | `server.ts`: minimal stateless MCP (initialize, ping, tools/list, tools/call; no SDK dependency). `tools.ts`: the tool set; drafting is always allowed, and schedule/publish/delete tools need the token's permission (checked on every `tools/call`). Tool errors are `isError` results built from `toPublicError`. |
 | `preview/` | `renderThreadPreview(db, userId, posts, opts)`: satori + resvg PNG of a thread as X shows it (mobile 393 / desktop 600, 2x). `render.tsx` mirrors `components/composer/Preview.tsx`; keep them visually in step. `assets.ts` loads emoji and non-Latin fonts on demand. |
+| `shares.ts` | Public draft links and visitor comments: owner functions (`getFeedback`, `createShare`, `revokeShare`, `deleteComment`) and token-only public ones (`getSharedDraft`, `sharedMediaResponse`, `addComment`). |
 | `text.ts` | Pure `twitter-text` helpers, safe on both client and server: `countPost`, `overflowIndex`, `tokenize`, `splitIntoThread`, `extractMentions`, `hasUrl`. Long posts (25k) are allowed for `premium` / `blue`. |
 
 ## 4. Setup and commands
@@ -266,7 +267,11 @@ Breaking any of these causes double posts, lost money, account takeover or data 
     - Agent actions reuse the app's code paths: `publishNow` (`src/lib/publish-now.ts`), `updateDraft`, `deleteDraft`. Never add an agent-only publish path. Without `schedule`, `update_draft` passes `["draft"]`.
     - Agents must never re-run a `publish_uncertain` thread (`assertNotUncertain` in `mcp/tools.ts`); that retry is the user's, after checking X.
     - Store only `sha256(token)`; never log tokens.
-17. **Never commit secrets or `.env*` files.** Only `.env.example` is tracked, and it must hold no real values. Never put real tokens, X ids of real users, or the instance URL in code, tests or docs.
+17. **Share links are public.** `/share/:token` and `/api/share/**` have no session; the token is the only credential.
+    - `getSharedDraft` lists the public fields explicitly. Never spread a draft or user row into it.
+    - Serve media only through `sharedMediaResponse`, which checks that the file is attached to that draft.
+    - Never show comments to anyone but the draft's owner.
+18. **Never commit secrets or `.env*` files.** Only `.env.example` is tracked, and it must hold no real values. Never put real tokens, X ids of real users, or the instance URL in code, tests or docs.
 
 ## 8. Recipes
 

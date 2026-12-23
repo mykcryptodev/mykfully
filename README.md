@@ -25,6 +25,10 @@ Built with Next.js 15 (App Router), Drizzle ORM + Postgres (Neon), and Tailwind.
   - <kbd>⌘/Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>.</kbd> opens the emoji picker. Type `:` and an alias to search inline.
 - **@mention autocomplete.** Searches X users as you type. It falls back to exact-handle lookup, plus a local cache of people you've mentioned before, when user search isn't available on your API plan.
 - **X-style preview** with desktop and mobile layouts.
+- **Share a draft for feedback.** **Share** creates a public link that anyone can open without an account.
+  - Visitors see the thread as X would show it, including your latest saved edits, and can comment on each post.
+  - Only you can read the comments, in the same **Share** panel.
+  - Turn the link off at any time. Sharing again makes a new link.
 - **Autosaved drafts**, with Drafts, Scheduled, Published and Failed views.
 - **Scheduling** in your timezone, plus **Publish now**:
   - Pick a date and time on the calendar, or enter a time such as “tomorrow at 9am” or “in 3 hours.”
@@ -204,6 +208,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - **Sessions:** signed with HS256 using a secret of at least 32 bytes, and stored in a `__Host-` cookie in production. Sessions can be revoked: logout invalidates every session for that account.
 - **Agent tokens:** API tokens are stored hashed. They are accepted only by the MCP and agent purchase routes, as a bearer header (never a cookie), so they can't administer or be used for CSRF. Scheduling, publishing and deleting each need a per-token permission, checked on every request. Revoke tokens or change their permissions under **Connect an agent**.
 - **Request checks:** state-changing requests must come from your own `APP_URL` origin (CSRF protection). The credit-spending mention search also rejects cross-site requests (`Sec-Fetch-Site`, falling back to Referer).
+- **Share links:** each link holds a random 192-bit token and works for anyone who has it. The page shows only the posts, their media, and your X name, handle, avatar and badge. Search engines are told not to index it, and link previews never show the draft. Comments are rate limited per visitor and per link, and capped at 200 per draft.
 - **Headers:** a strict Content-Security-Policy and other security headers are set.
 - **Error messages:** errors shown to users are sanitized, so database details never leak.
 

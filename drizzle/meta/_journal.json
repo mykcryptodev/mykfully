@@ -43,6 +43,13 @@
       "when": 1794746996528,
       "tag": "0005_gifted_kate_bishop",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798046701230,
+      "tag": "0006_draft_sharing",
+      "breakpoints": true
     }
   ]
 }
